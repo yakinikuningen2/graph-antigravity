@@ -1,0 +1,161 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { getServerApiBase } from '../lib/env';
+import type { RoundSummary } from '../lib/types';
+
+let rounds: RoundSummary[] = [];
+let fetchError = false;
+
+try {
+  const res = await fetch(`${getServerApiBase()}/api/rounds?limit=12`);
+  if (res.ok) {
+    rounds = await res.json();
+  } else {
+    fetchError = true;
+  }
+} catch {
+  fetchError = true;
+}
+
+function formatDate(iso: string): string {
+  try {
+    return new Date(iso).toLocaleString('ja-JP', {
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return iso;
+  }
+}
+---
+
+<Layout title="グラフ鬼ごっこ（仮） | リアルタイム・グラフトポロジー対戦">
+  <header class="border-b border-slate-800/80 bg-slate-900/60 backdrop-blur">
+    <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <span class="inline-block w-3 h-3 rounded-full bg-sky-400 shadow-[0_0_12px_#38bdf8]"></span>
+        <h1 class="text-xl font-bold tracking-tight text-white">グラフ鬼ごっこ（仮）</h1>
+      </div>
+      <span class="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+        Astro + UnoCSS + PixiJS + Go + PostgreSQL
+      </span>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-8 space-y-10">
+    <!-- Hero & Join Form -->
+    <section class="grid md:grid-cols-12 gap-6 items-center bg-slate-900/70 border border-slate-800 rounded-2xl p-6 md:p-8">
+      <div class="md:col-span-7 space-y-4">
+        <div class="inline-flex items-center gap-2 text-xs font-medium text-sky-400 bg-sky-500/10 border border-sky-500/20 px-3 py-1 rounded-full">
+          常設ワールド / 途中参加OK / Bot自動補充
+        </div>
+        <h2 class="text-3xl md:text-4xl font-extrabold text-white leading-tight">
+          エッジを駆け、道を創り、<br />背後から一撃で仕留めろ。
+        </h2>
+        <p class="text-slate-300 text-sm md:text-base leading-relaxed">
+          フィールドはノードとエッジで構成されたリアルタイム・グラフ空間。
+          同じ線上で向かい合えば<strong class="text-amber-300">正面衝突</strong>、同じ向きに走って後ろから追いつけば<strong class="text-rose-400">一撃背面撃破</strong>。
+          移動でゲージを溜めて新しいエッジを生成し、30秒で消滅する動的な盤面を制しよう。
+        </p>
+      </div>
+
+      <div class="md:col-span-5 bg-slate-950/80 border border-slate-800 rounded-xl p-5 space-y-4">
+        <h3 class="text-lg font-bold text-white">ワールドへ即時参加</h3>
+        <form action="/play" method="get" class="space-y-3">
+          <div>
+            <label for="player-name" class="block text-xs text-slate-400 mb-1">プレイヤー名</label>
+            <input
+              id="player-name"
+              name="name"
+              type="text"
+              maxlength="16"
+              placeholder="例: Euler"
+              class="w-full px-3.5 py-2.5 rounded-lg bg-slate-900 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-sky-500"
+            />
+          </div>
+          <button
+            type="submit"
+            class="w-full py-3 px-4 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold transition cursor-pointer"
+          >
+            対戦に参加する →
+          </button>
+        </form>
+        <div class="text-xs text-slate-400 space-y-1 pt-2 border-t border-slate-800/80">
+          <div><kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-200">WASD</kbd> / <kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-200">矢印キー</kbd> : 分岐方向を選択</div>
+          <div><kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-200">左クリック</kbd> / <kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-200">Space</kbd> : 遠隔ノード生成（既存ノードへ自動スナップ）</div>
+          <div><kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-200">右クリック</kbd> / <kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-200">E</kbd> : 3ノード以上で切断（ループ完成ブースト 1.5x）</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Rules Grid -->
+    <section class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-slate-900/50 border border-slate-800 rounded-xl p-4 space-y-1.5">
+        <div class="text-amber-400 font-bold text-sm">⚔️ 正面衝突</div>
+        <p class="text-xs text-slate-300 leading-relaxed">
+          同じエッジ上で向かい合ってぶつかると双方40ダメージを受け、反転して一時無敵になる。
+        </p>
+      </div>
+      <div class="bg-slate-900/50 border border-slate-800 rounded-xl p-4 space-y-1.5">
+        <div class="text-rose-400 font-bold text-sm">⚡ 背面撃破</div>
+        <p class="text-xs text-slate-300 leading-relaxed">
+          同じ方向に進み、後ろから他プレイヤーに追いつくと無条件で一撃撃破できる。
+        </p>
+      </div>
+      <div class="bg-slate-900/50 border border-slate-800 rounded-xl p-4 space-y-1.5">
+        <div class="text-sky-400 font-bold text-sm">🕸️ 新エッジ生成</div>
+        <p class="text-xs text-slate-300 leading-relaxed">
+          移動でゲージが100%になると新エッジを伸ばして乗り移れる。既存エッジと交差すると交点ノードを自動生成！
+        </p>
+      </div>
+      <div class="bg-slate-900/50 border border-slate-800 rounded-xl p-4 space-y-1.5">
+        <div class="text-violet-400 font-bold text-sm">⏳ 寿命とワープ</div>
+        <p class="text-xs text-slate-300 leading-relaxed">
+          生成エッジは30秒で細く半透明になり消滅する。乗っていた場合は最寄りエッジへ強制ワープ（20ダメージ）。
+        </p>
+      </div>
+    </section>
+
+    <!-- Round Archives -->
+    <section class="space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-white">最近のラウンドアーカイブ</h3>
+        <span class="text-xs text-slate-400">PostgreSQLに保存された最終盤面と戦績</span>
+      </div>
+
+      {fetchError ? (
+        <div class="bg-slate-900/50 border border-slate-800 rounded-xl p-6 text-sm text-slate-400">
+          アーカイブサーバーに接続できませんでした。バックエンド起動後に再読み込みしてください。
+        </div>
+      ) : rounds.length === 0 ? (
+        <div class="bg-slate-900/50 border border-slate-800 rounded-xl p-6 text-sm text-slate-400">
+          まだ完了したラウンドはありません。最初のラウンド（2分）が終了するとここに幾何学盤面が保存されます！
+        </div>
+      ) : (
+        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {rounds.map((r) => (
+            <a
+              href={`/archive/${r.id}`}
+              class="block bg-slate-900/60 hover:bg-slate-900 border border-slate-800 hover:border-sky-500/50 rounded-xl p-4 transition space-y-2"
+            >
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-bold text-sky-400">Round #{r.id}</span>
+                <span class="text-xs text-slate-400">{formatDate(r.endedAt)}</span>
+              </div>
+              <div class="text-sm text-white font-medium">
+                勝者: <span class="text-amber-300">{r.winnerName || '-'}</span>
+              </div>
+              <div class="flex items-center gap-3 text-xs text-slate-400">
+                <span>ノード: {r.totalNodes}</span>
+                <span>エッジ: {r.totalEdges}</span>
+                <span>時間: {r.durationSec}s</span>
+              </div>
+            </a>
+          ))}
+        </div>
+      )}
+    </section>
+  </main>
+</Layout>

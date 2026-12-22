@@ -1,0 +1,138 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { getServerApiBase } from '../../lib/env';
+import type { RoundDetail } from '../../lib/types';
+
+const { id } = Astro.params;
+let detail: RoundDetail | null = null;
+let notFound = false;
+
+try {
+  const res = await fetch(`${getServerApiBase()}/api/rounds/${id}`);
+  if (res.ok) {
+    detail = await res.json();
+  } else {
+    notFound = true;
+  }
+} catch {
+  notFound = true;
+}
+
+const nodeMap = new Map<number, { id: number; x: number; y: number; isInitial: boolean }>();
+if (detail) {
+  for (const n of detail.graphSnapshot.nodes) {
+    nodeMap.set(n.id, n);
+  }
+}
+---
+
+<Layout title={detail ? `Round #${detail.id} アーカイブ | グラフ鬼ごっこ（仮）` : 'アーカイブが見つかりません'}>
+  <header class="border-b border-slate-800 bg-slate-900/60">
+    <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <a href="/" class="text-xs px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
+          ← トップへ
+        </a>
+        <h1 class="text-lg font-bold text-white">
+          {detail ? `Round #${detail.id} 最終盤面アーカイブ` : 'アーカイブ詳細'}
+        </h1>
+      </div>
+      <a href="/play" class="text-xs px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold transition">
+        ゲームをプレイする
+      </a>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-8">
+    {notFound || !detail ? (
+      <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-8 text-center space-y-3">
+        <p class="text-slate-300">指定されたラウンドのアーカイブが見つかりませんでした。</p>
+        <a href="/" class="inline-block text-sm text-sky-400 hover:underline">トップページへ戻る</a>
+      </div>
+    ) : (
+      <div class="grid lg:grid-cols-12 gap-6">
+        <!-- SVG Final Graph Snapshot -->
+        <div class="lg:col-span-8 bg-slate-900/70 border border-slate-800 rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between text-xs text-slate-400 px-1">
+            <span>最終盤面スナップショット（生成ノード: {detail.totalNodes} / エッジ: {detail.totalEdges}）</span>
+            <div class="flex items-center gap-3">
+              <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-slate-500 inline-block"></span> 初期エッジ</span>
+              <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-sky-400 inline-block"></span> 生成エッジ</span>
+            </div>
+          </div>
+          <div class="w-full rounded-xl overflow-hidden bg-[#070b14] border border-slate-800">
+            <svg
+              viewBox={`0 0 ${detail.graphSnapshot.width || 1400} ${detail.graphSnapshot.height || 900}`}
+              class="w-full h-auto block"
+            >
+              {detail.graphSnapshot.edges.map((edge) => {
+                const n1 = nodeMap.get(edge.from);
+                const n2 = nodeMap.get(edge.to);
+                if (!n1 || !n2) return null;
+                return (
+                  <line
+                    x1={n1.x}
+                    y1={n1.y}
+                    x2={n2.x}
+                    y2={n2.y}
+                    stroke={edge.isInitial ? '#475569' : '#38bdf8'}
+                    stroke-width={edge.isInitial ? '3.5' : '2.5'}
+                    stroke-opacity={edge.isInitial ? '0.85' : '0.9'}
+                  />
+                );
+              })}
+              {detail.graphSnapshot.nodes.map((node) => (
+                <circle
+                  cx={node.x}
+                  cy={node.y}
+                  r={node.isInitial ? '5.5' : '3.5'}
+                  fill={node.isInitial ? '#94a3b8' : '#38bdf8'}
+                />
+              ))}
+            </svg>
+          </div>
+        </div>
+
+        <!-- Rankings -->
+        <div class="lg:col-span-4 bg-slate-900/70 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <div>
+            <h2 class="text-base font-bold text-white">最終戦績ランキング</h2>
+            <p class="text-xs text-slate-400 mt-0.5">
+              勝者: <strong class="text-amber-300">{detail.winnerName}</strong> ・ ラウンド時間 {detail.durationSec}秒
+            </p>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead>
+                <tr class="border-b border-slate-800 text-xs text-slate-400">
+                  <th class="py-2 pr-2">#</th>
+                  <th class="py-2 pr-2">プレイヤー</th>
+                  <th class="py-2 text-right">撃破</th>
+                  <th class="py-2 text-right">被撃破</th>
+                  <th class="py-2 text-right">生成</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/70">
+                {detail.rankings.map((r) => (
+                  <tr>
+                    <td class="py-2.5 pr-2 font-mono text-xs text-slate-400">{r.rank}</td>
+                    <td class="py-2.5 pr-2 text-white font-medium">
+                      {r.playerName}
+                      {r.isBot && (
+                        <span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">BOT</span>
+                      )}
+                    </td>
+                    <td class="py-2.5 text-right font-mono text-emerald-400">{r.kills}</td>
+                    <td class="py-2.5 text-right font-mono text-rose-400">{r.deaths}</td>
+                    <td class="py-2.5 text-right font-mono text-sky-400">{r.edgesCreated}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    )}
+  </main>
+</Layout>

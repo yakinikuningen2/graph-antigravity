@@ -1,0 +1,48 @@
+name: graph-tag
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: graphtag
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d graphtag"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+    environment:
+      PORT: "8080"
+      DATABASE_URL: "postgres://postgres:postgres@postgres:5432/graphtag?sslmode=disable"
+      ALLOWED_ORIGINS: "http://localhost:4321,http://127.0.0.1:4321"
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "4321"
+      INTERNAL_API_URL: "http://backend:8080"
+      PUBLIC_API_URL: "http://localhost:8080"
+      PUBLIC_WS_URL: "ws://localhost:8080/ws"
+    ports:
+      - "4321:4321"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:

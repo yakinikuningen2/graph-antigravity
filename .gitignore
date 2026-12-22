@@ -1,0 +1,12 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+.astro/
+*.zip
+
+# Environment & local tools
+.env
+.env.*
+.railway/
+.DS_Store
+Thumbs.db
